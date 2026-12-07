@@ -3,9 +3,10 @@
 import { BlockNoteContext, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import type { Theme } from '@blocknote/mantine';
-import type { PartialBlock, Block } from '@blocknote/core';
+import type { PartialBlock, Block, BlockNoteEditor as Editor } from '@blocknote/core';
 import { useResolvedTheme } from '@/src/stores/theme';
 import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from '@/src/lib/files';
+import { ImportMarkdown } from './ImportMarkdown';
 import '@blocknote/mantine/style.css';
 import './editor.css';
 
@@ -54,11 +55,56 @@ async function uploadFile(pageId: string, file: File): Promise<string> {
   return url;
 }
 
+// Copying from VS Code adds a `vscode-editor-data` clipboard entry naming the
+// file's language. BlockNote checks it before anything else and pastes the text
+// as a code block in that language, so a markdown file arrives as raw markdown
+// in a code block. For markdown, parse it the way any other plain-text paste is.
+// Returns false to hand every other paste back to BlockNote's default handling.
+function pasteMarkdownFromVSCode(event: ClipboardEvent, editor: Editor): boolean {
+  const data = event.clipboardData;
+  const vscode = data?.getData('vscode-editor-data');
+  const text = data?.getData('text/plain');
+  if (!vscode || !text) return false;
+
+  let mode: unknown;
+  try {
+    mode = JSON.parse(vscode).mode;
+  } catch {
+    return false;
+  }
+  if (mode !== 'markdown') return false;
+
+  // Inside a code block the default handler pastes raw text, which is what you
+  // want when pasting markdown source as code.
+  if (editor.getTextCursorPosition().block.type === 'codeBlock') return false;
+
+  editor.pasteMarkdown(text);
+  return true;
+}
+
+// Text copied on Windows (which includes a browser running alongside WSL) ends
+// its lines with \r\n. BlockNote's markdown parser only recognises list items
+// after a bare \n, so every `- item` or `1. item` came in as a paragraph that
+// began with the literal marker; headings and inline styles were unaffected.
+// Every markdown paste goes through `editor.pasteMarkdown` (BlockNote's default
+// paste handler and pasteMarkdownFromVSCode alike), so converting line endings
+// here covers them all. The WeakSet keeps a re-render from wrapping it twice.
+// Can go once BlockNote handles \r\n itself.
+const lineEndingsNormalized = new WeakSet<Editor>();
+function normalizePastedLineEndings(editor: Editor) {
+  if (lineEndingsNormalized.has(editor)) return;
+  lineEndingsNormalized.add(editor);
+  const pasteMarkdown = editor.pasteMarkdown.bind(editor);
+  editor.pasteMarkdown = (markdown) => pasteMarkdown(markdown.replace(/\r\n?/g, '\n'));
+}
+
 export default function BlockNoteEditor({ pageId, initialContent, onDocumentChange }: { pageId: string; initialContent?: PartialBlock[]; onDocumentChange: (blocks: Block[]) => void }) {
   const editor = useCreateBlockNote({
     initialContent: initialContent?.length ? initialContent : [{ type: 'heading', props: { level: 1 } }],
     uploadFile: (file) => uploadFile(pageId, file),
+    pasteHandler: ({ event, editor, defaultPasteHandler }) => pasteMarkdownFromVSCode(event, editor) || defaultPasteHandler(),
   });
+  normalizePastedLineEndings(editor);
   const resolved = useResolvedTheme();
 
   return (
@@ -66,6 +112,7 @@ export default function BlockNoteEditor({ pageId, initialContent, onDocumentChan
     // its own light/dark class — which is wrong the moment the user overrides
     // the OS. This context is the only way to tell it which one we settled on.
     <BlockNoteContext.Provider value={{ colorSchemePreference: resolved }}>
+      <ImportMarkdown editor={editor} />
       <BlockNoteView editor={editor} theme={theme} className="w-full" onChange={() => onDocumentChange(editor.document)} />
     </BlockNoteContext.Provider>
   );
