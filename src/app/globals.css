@@ -47,6 +47,7 @@
   --text-secondary: #8a8a83;
   --text-tertiary: #adada5;
   --text-inverse: #ffffff;
+  --text-inline-code: #b4533a;
   --accent-primary: #7c9e8f;
   --shadow-sheet-ink: rgba(61, 61, 56, 0.05);
   --shadow-overlay-ring: rgba(15, 15, 15, 0.06);
@@ -69,6 +70,7 @@
   --text-secondary: #9c9c94;
   --text-tertiary: #6e6e67;
   --text-inverse: #1d1e1b;
+  --text-inline-code: #e3a28c;
   --accent-primary: #8fb8a5;
   --shadow-sheet-ink: rgba(0, 0, 0, 0.32);
   --shadow-overlay-ring: rgba(0, 0, 0, 0.5);
@@ -90,6 +92,7 @@
     --text-secondary: #9c9c94;
     --text-tertiary: #6e6e67;
     --text-inverse: #1d1e1b;
+    --text-inline-code: #e3a28c;
     --accent-primary: #8fb8a5;
     --shadow-sheet-ink: rgba(0, 0, 0, 0.32);
     --shadow-overlay-ring: rgba(0, 0, 0, 0.5);
