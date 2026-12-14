@@ -31,3 +31,11 @@
 .bn-inline-content code {
   color: var(--text-inline-code);
 }
+
+/* Tint the text caret. Plus Jakarta Sans has almost no right side-bearing, so the
+   browser's 1px caret lands on the edge of letters like "d" and, at fractional
+   pixel positions, overlaps the stem. CSS can't offset or widen the native caret,
+   so a contrasting colour is what keeps it from reading as part of the glyph. */
+.bn-editor {
+  caret-color: var(--accent-primary);
+}
